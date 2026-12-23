@@ -27,13 +27,6 @@ a{color:#b52d55}
 <h1>&#10084; Happy Hours</h1>
 <p id="msg" class="meta" role="status"></p>
 
-<form id="setup" class="card" hidden>
-  <b>Connect your Supabase project</b>
-  <input id="url" type="url" placeholder="Project URL (https://....supabase.co)" required>
-  <input id="key" placeholder="Publishable or anon key (never the secret key)" required>
-  <button>Save</button>
-</form>
-
 <form id="login" class="card" hidden>
   <b>Sign in</b>
   <input id="email" type="email" placeholder="Email" autocomplete="username" required>
@@ -59,7 +52,7 @@ a{color:#b52d55}
   </form>
   <button class="soft" id="refresh">Refresh</button>
   <div id="feed"></div>
-  <button class="soft" id="invite">Copy setup link for my partner</button>
+  <button class="soft" id="invite">Copy app link for my partner</button>
   <button class="soft" id="out">Sign out</button>
 </section>
 </main>
@@ -68,34 +61,17 @@ a{color:#b52d55}
 <script>
 const $ = id => document.getElementById(id);
 const say = t => $('msg').textContent = t || '';
-const show = id => ['setup','login','lock','home'].forEach(s => $(s).hidden = s !== id);
+const show = id => ['login','lock','home'].forEach(s => $(s).hidden = s !== id);
 let db, user, coords = null, hiddenAt = 0, unlocked = false;
 const urls = new Map();
 
-// A partner's setup link carries the project address and public key after the #
-if (location.hash.startsWith('#setup=')) {
-  try {
-    const c = JSON.parse(atob(location.hash.slice(7)));
-    localStorage.hhConfig = JSON.stringify(c);
-  } catch { say('That setup link is broken.'); }
-  history.replaceState(null, '', location.pathname);
-}
-
 async function start() {
   if (!window.supabase) return say('Could not load. Check your internet and reopen.');
-  let c;
-  try { c = JSON.parse(localStorage.hhConfig); } catch { return show('setup'); }
-  db = supabase.createClient(c.url, c.key);
+  db = supabase.createClient('https://gqzrncktcljrirryxicq.supabase.co', 'sb_publishable_b5SIC8NraQzgvnLGZ4bSUw_PN1tpYF9');
   const { data } = await db.auth.getSession();
   user = data.session && data.session.user;
   user ? askPin() : show('login');
 }
-
-$('setup').onsubmit = e => {
-  e.preventDefault();
-  localStorage.hhConfig = JSON.stringify({ url: $('url').value.trim(), key: $('key').value.trim() });
-  start();
-};
 
 $('login').onsubmit = async e => {
   e.preventDefault();
@@ -220,7 +196,7 @@ async function load() {
 
 $('refresh').onclick = load;
 $('invite').onclick = async () => {
-  const link = location.origin + location.pathname + '#setup=' + btoa(localStorage.hhConfig);
+  const link = location.origin + location.pathname;
   try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your partner.'); }
   catch { prompt('Copy this link', link); }
 };
