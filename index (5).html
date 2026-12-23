@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e8507a">
+<title>Happy Hours</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#fff5f6;color:#3a2230}
+main{max-width:520px;margin:auto;padding:16px}
+h1{text-align:center;color:#e8507a;margin:12px 0}
+.card{background:#fff;border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 3px 14px #e8507a22}
+input,textarea,button{width:100%;font:inherit;padding:12px;margin:6px 0;border-radius:12px;border:1px solid #f0c5d0}
+button{background:#e8507a;color:#fff;border:0;font-weight:600}
+button.soft{background:#ffe3ea;color:#b52d55}
+button:disabled{opacity:.5}
+img{width:100%;border-radius:12px;display:block}
+.meta{font-size:.85rem;color:#8a6a76}
+.note{white-space:pre-wrap;overflow-wrap:anywhere}
+a{color:#b52d55}
+[hidden]{display:none!important}
+main{position:relative}
+#menuBtn{position:absolute;top:14px;left:16px;width:44px;margin:0;padding:8px}
+article{position:relative}
+.dots{position:absolute;top:20px;right:20px;text-align:right}
+.dots>button{width:40px;margin:0;padding:6px;background:#0008}
+.dots div button{width:auto;padding:10px 18px;box-shadow:0 3px 12px #0005}
+nav{display:flex;gap:4px;position:sticky;top:0;background:#fff5f6;z-index:1000}
+nav{flex-wrap:wrap}
+nav button{width:calc(25% - 3px);margin:0;padding:10px 0;font-size:.8rem}
+#chat{height:50vh;overflow-y:auto;display:flex;flex-direction:column}
+.bubble{max-width:80%;padding:8px 12px;margin:3px 0;border-radius:16px;background:#ffe3ea;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble.mine{align-self:flex-end;background:#e8507a;color:#fff}
+#map{height:420px;border-radius:18px;position:relative;z-index:0}
+.done{text-decoration:line-through;opacity:.6}
+select{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid #f0c5d0}
+</style>
+</head>
+<body>
+<main>
+<h1>&#10084; Happy Hours</h1>
+<p id="msg" class="meta" role="status"></p>
+
+<form id="login" class="card" hidden>
+  <b>Sign in</b>
+  <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+  <input id="pass" type="password" placeholder="Password" autocomplete="current-password" required>
+  <button>Sign in</button>
+</form>
+
+<form id="lock" class="card" hidden>
+  <b id="lockTitle"></b>
+  <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" placeholder="4 to 6 digits" autocomplete="off" required>
+  <button>Continue</button>
+  <button type="button" class="soft" id="forgot">Forgot PIN (sign out)</button>
+</form>
+
+<section id="home" hidden>
+  <button type="button" id="menuBtn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <div id="menu" class="card" hidden>
+    <button class="soft" id="invite">Copy app link for my partner</button>
+    <button type="button" class="soft" id="settingsBtn">Settings</button>
+    <div id="settings" hidden>
+      <button type="button" class="soft" id="bell">&#128276; Turn on notifications</button>
+      <button type="button" class="soft" id="changePin">Change PIN</button>
+      <p id="setupStatus" class="meta"></p>
+    </div>
+    <button class="soft" id="out">Sign out</button>
+  </div>
+  
+  <button id="heart">&#128151; Thinking of you</button>
+  <p id="hearts" class="meta"></p>
+  <nav>
+    <button type="button" data-tab="mem">Home</button>
+    <button type="button" data-tab="add" class="soft">Upload</button>
+    <button type="button" data-tab="chat" class="soft">Chat</button>
+    <button type="button" data-tab="day" class="soft">Daily</button>
+    <button type="button" data-tab="let" class="soft">Letters</button>
+    <button type="button" data-tab="plan" class="soft">Plans</button>
+    <button type="button" data-tab="games" class="soft">Games</button>
+    <button type="button" data-tab="maps" class="soft">Map</button>
+  </nav>
+  <div id="t-mem">
+  <div id="onthis"></div>
+  
+  <button class="soft" id="refresh">Refresh</button>
+  <div id="feed"></div>
+  </div>
+
+  <div id="t-add" hidden>
+  <form id="add" class="card">
+    <b>New memory</b>
+    <input id="photo" type="file" accept="image/*" required>
+    <input id="place" placeholder="Where was this?" maxlength="120" required>
+    <button type="button" class="soft" id="gps">Add my current location (optional)</button>
+    <textarea id="note" rows="3" placeholder="A note about it" maxlength="1000"></textarea>
+    <button id="save">Save memory</button>
+  </form>
+  </div>
+
+  <div id="t-games" hidden><div id="know" class="card"></div><div id="kick" class="card"></div></div>
+
+  <div id="t-chat" hidden>
+    <div id="chat" class="card"></div>
+    <form id="chatForm" class="card"><input id="text" maxlength="2000" placeholder="Message your love" autocomplete="off" required><button>Send</button></form>
+  </div>
+
+  <div id="t-day" hidden><div class="card">
+    <b>Today's question</b>
+    <p id="question"></p>
+    <form id="answerForm"><textarea id="answer" rows="3" maxlength="1000" placeholder="Your answer (you cannot edit it later)" required></textarea><button>Send my answer</button></form>
+    <div id="answers"></div>
+  </div></div>
+
+  <div id="t-let" hidden>
+    <form id="letterForm" class="card">
+      <b>Write an open-when letter</b>
+      <input id="when" placeholder="Open when... (you miss me)" maxlength="80" required>
+      <textarea id="letter" rows="5" maxlength="4000" placeholder="Your letter" required></textarea>
+      <button>Seal it</button>
+    </form>
+    <div id="letters"></div>
+  </div>
+
+  <div id="t-plan" hidden>
+    <form id="dateForm" class="card">
+      <b>Countdown</b>
+      <input id="dateName" placeholder="Anniversary, next date..." maxlength="80" required>
+      <input id="dateDay" type="date" required>
+      <button>Add countdown</button>
+    </form>
+    <div id="dates"></div>
+    <form id="bucketForm" class="card">
+      <b>Bucket list</b>
+      <input id="wish" placeholder="Something to do together" maxlength="120" required>
+      <button>Add</button>
+    </form>
+    <div id="bucket"></div>
+  </div>
+
+  <div id="t-maps" hidden><p class="meta">Shows memories where you added your location.</p><div id="map"></div></div>
+  
+  
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = t => $('msg').textContent = t || '';
+const show = id => ['login','lock','home'].forEach(s => $(s).hidden = s !== id);
+let db, user, coords = null, hiddenAt = 0, unlocked = false;
+const urls = new Map();
+
+async function start() {
+  if (!window.supabase) return say('Could not load. Check your internet and reopen.');
+  db = supabase.createClient('https://gqzrncktcljrirryxicq.supabase.co', 'sb_publishable_b5SIC8NraQzgvnLGZ4bSUw_PN1tpYF9');
+  const { data } = await db.auth.getSession();
+  user = data.session && data.session.user;
+  user ? askPin() : show('login');
+}
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  say('Signing in...');
+  const { data, error } = await db.auth.signInWithPassword({ email: $('email').value.trim(), password: $('pass').value });
+  if (error) return say(error.message);
+  user = data.user; $('pass').value = ''; say(); askPin();
+};
+
+const pinKey = () => 'hhPin_' + user.id;
+async function hash(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user.id + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+function askPin() {
+  if (window.closeMenu) closeMenu();
+  unlocked = false;
+  $('lockTitle').textContent = localStorage[pinKey()] ? 'Enter your PIN' : 'Create a PIN';
+  $('pin').value = ''; show('lock');
+}
+$('lock').onsubmit = async e => {
+  e.preventDefault();
+  const h = await hash($('pin').value);
+  if (!localStorage[pinKey()]) localStorage[pinKey()] = h;
+  if (localStorage[pinKey()] !== h) { $('pin').value = ''; return say('Wrong PIN'); }
+  unlocked = true; say(); show('home'); load();
+};
+
+async function signOut() {
+  await forgetSubscription();
+  if (channel) { db.removeChannel(channel); channel = null; }
+  await db.auth.signOut();
+  unlocked = false; urls.clear(); items = []; memories = []; if (pins) pins.clearLayers(); $('answer').value = '';
+  ['feed','letters','dates','bucket','answers','onthis','hearts','chat','know','kick'].forEach(i => $(i).replaceChildren()); say(); show('login');
+}
+$('out').onclick = signOut;
+$('forgot').onclick = () => { localStorage.removeItem(pinKey()); signOut(); };
+
+// Lock again after a minute away
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (unlocked) Date.now() - hiddenAt > 60000 ? askPin() : load();
+});
+
+$('gps').onclick = () => {
+  if (!navigator.geolocation) return say('Location is not available.');
+  say('Finding you...');
+  navigator.geolocation.getCurrentPosition(
+    p => { coords = p.coords; $('gps').textContent = 'Location added \u2713'; say(); },
+    () => say('Could not get location. You can still type the place.'),
+    { enableHighAccuracy: true, timeout: 15000 });
+};
+
+// Shrinking saves storage and removes hidden camera data
+async function shrink(file) {
+  const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const k = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('Could not read photo')), 'image/jpeg', 0.75));
+}
+
+$('add').onsubmit = async e => {
+  e.preventDefault();
+  $('save').disabled = true; say('Uploading...');
+  try {
+    const blob = await shrink($('photo').files[0]);
+    const path = user.id + '/' + crypto.randomUUID() + '.jpg';
+    const up = await db.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+    const ins = await db.from('memories').insert({
+      path, place: $('place').value.trim(), note: $('note').value.trim(),
+      lat: coords ? coords.latitude : null, lng: coords ? coords.longitude : null
+    });
+    if (ins.error) { await db.storage.from('photos').remove([path]); throw ins.error; }
+    $('add').reset(); coords = null;
+    $('gps').textContent = 'Add my current location (optional)';
+    say('Saved \u2764'); tellPartner(); document.querySelector('[data-tab=mem]').click();
+  } catch (err) { say('Not saved: ' + err.message); }
+  $('save').disabled = false;
+};
+
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+
+async function load() {
+  const { data, error } = await db.from('memories').select('*').order('created_at', { ascending: false }).limit(50);
+  if (error) return say('Could not load: ' + error.message);
+  const cards = await Promise.all(data.map(async m => {
+    let u = urls.get(m.path);
+    if (!u || u.until < Date.now()) {
+      const r = await db.storage.from('photos').createSignedUrl(m.path, 3600);
+      u = { src: r.data && r.data.signedUrl, until: Date.now() + 3000000 };
+      if (u.src) urls.set(m.path, u);
+    }
+    const card = el('article', '', 'card');
+    const img = el('img'); img.src = u.src || ''; img.alt = m.place; img.loading = 'lazy';
+    card.append(img, el('h3', m.place), el('p', m.note, 'note'),
+      el('div', (m.user_id === user.id ? 'You' : 'Your love') + ' \u00b7 ' + new Date(m.created_at).toLocaleDateString(), 'meta'));
+    if (m.lat != null) {
+      const a = el('a', 'Open in Maps');
+      a.href = 'https://www.google.com/maps?q=' + Number(m.lat) + ',' + Number(m.lng);
+      a.target = '_blank'; a.rel = 'noopener';
+      card.append(a);
+    }
+    if (m.user_id === user.id) {
+      const box = el('div', '', 'dots'), more = el('button', '\u22ee'), pop = el('div'), d = el('button', 'Delete', 'soft');
+      more.type = d.type = 'button'; more.setAttribute('aria-label', 'Photo options');
+      pop.hidden = true;
+      more.onclick = () => pop.hidden = !pop.hidden;
+      d.onclick = async () => {
+        if (!confirm('Delete this memory for both of you?')) return;
+        const r = await db.from('memories').delete().eq('id', m.id);
+        if (r.error) return say(r.error.message);
+        await db.storage.from('photos').remove([m.path]); load();
+      };
+      pop.append(d); box.append(more, pop); card.append(box);
+    }
+    return card;
+  }));
+  if (!unlocked) return;
+  $('feed').replaceChildren(...(cards.length ? cards : [el('p', 'No memories yet. Tap Upload to add your first one!', 'meta')]));
+}
+
+$('refresh').onclick = load;
+$('invite').onclick = async () => {
+  const link = location.origin + location.pathname;
+  try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your partner.'); }
+  catch { prompt('Copy this link', link); }
+};
+
+// ---------- Fun features ----------
+const QUESTIONS = [
+  'What was the best part of your day?', 'What made you smile about me recently?', 'Where should we go next?',
+  'What song reminds you of us?', 'What did you think when we first met?', 'What food should we try together?',
+  'What is one dream you have for us?', 'What can I do to make your week easier?', 'Which memory of us would you relive?',
+  'What are you proud of lately?', 'What is something I do that you love?', 'Describe our perfect lazy day.',
+  'What would you like to learn together?', 'What made you laugh the most with me?', 'What are you looking forward to?',
+  'If we had a free weekend and no limits, what would we do?', 'What small thing makes you feel loved?',
+  'What did you love doing as a child?', 'What is your favourite photo of us, and why?', 'What should we celebrate more?',
+  'Which film or show should we watch together?', 'What has been on your mind lately?', 'What is one thing you admire about me?',
+  'Where do you see us in one year?', 'What nickname suits me best?', 'What tradition should we start?',
+  'When did you last miss me?', 'What would you cook for me?', 'What are you grateful for today?', 'What is one question you want to ask me?',
+  ...`Who is more likely to say sorry first?|What is your favourite way to spend an evening with me?|What is something new you learned about me this year?|What would you name our boat?|Which meal reminds you of me?|What is the kindest thing someone did for you?|What scares you a little about the future?|What is your favourite sound?|What would you do with one extra hour every day?|Which habit of mine makes you smile?|What did you want to be when you grew up?|What is our funniest memory?|What place feels like home to you?|What would you like us to get better at?|What compliment do you remember most?|What is one thing you want to try once?|How do you like to be comforted?|What does a perfect weekend look like?|Who taught you something important?|What is your favourite thing we do without spending money?|What would you write on a billboard about us?|Which season suits us best, and why?|What was your first impression of my laugh?|What is one worry I can help with?|What makes you feel most confident?|What would our film be called?|What is a promise you want us to keep?|What made today different?|Which of my talents is underrated?|What would you ask a fortune teller about us?|What is your favourite childhood food?|What song would you dance to with me?|What do you wish we did more often?|What is something you have never told anyone about your dreams?|What gift would you love that money cannot buy?|What made you trust me?|If we swapped lives for a day, what would you do first?|What is your happiest memory from this month?|Which city should we visit together?|What can always cheer you up?|What is one thing you changed your mind about?|What do you want us to be known for?|What is your favourite thing about mornings?|What should our house definitely have?|What is a small win you had recently?|What do you love about your family?|Which animal are you most like?|What is the best advice you have received?|What would you like me to teach you?|When do you feel closest to me?|What is your comfort film or song?|What goal should we set for next month?|What is something silly we should do?|What do you never get tired of?|What would you save in a time capsule?|How have you grown this year?|What is your idea of a romantic surprise?|What question have you been shy to ask?|What are you most curious about?|How do you want us to celebrate our next big day?`.split('|')
+];
+const today = () => new Date().toLocaleDateString('en-CA');
+const who = id => id === user.id ? 'You' : 'Your love';
+let tab = 'mem', map, pins, items = [], memories = [];
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('nav button').forEach(n => n.classList.toggle('soft', n !== b));
+  ['mem','add','games','chat','day','let','plan','maps'].forEach(t => $('t-' + t).hidden = t !== tab);
+  load();
+});
+
+async function addItem(kind, data) {
+  const r = await db.from('items').insert({ kind, data });
+  if (r.error) { say('Not saved: ' + r.error.message); return false; }
+  say('Saved \u2764'); tellPartner(); load(); return true;
+}
+function removeButton(id) {
+  const b = el('button', 'Remove', 'soft');
+  b.onclick = async () => {
+    if (!confirm('Remove this?')) return;
+    const r = await db.from('items').delete().eq('id', id);
+    if (r.error) return say(r.error.message);
+    load();
+  };
+  return b;
+}
+function formSaves(form, kind, read) {
+  $(form).onsubmit = async e => {
+    e.preventDefault();
+    const button = e.target.querySelector('button');
+    button.disabled = true;
+    if (await addItem(kind, read())) e.target.reset();
+    button.disabled = false;
+  };
+}
+formSaves('letterForm', 'letter', () => ({ when: $('when').value.trim(), text: $('letter').value.trim() }));
+formSaves('dateForm', 'date', () => ({ name: $('dateName').value.trim(), day: $('dateDay').value }));
+formSaves('bucketForm', 'bucket', () => ({ text: $('wish').value.trim(), done: false }));
+
+$('heart').onclick = async () => {
+  $('heart').disabled = true;
+  await addItem('heart', {});
+  setTimeout(() => $('heart').disabled = false, 5000);
+};
+
+function ago(t) {
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' days ago';
+}
+
+function drawItems() {
+  const of = k => items.filter(i => i.kind === k);
+  const heart = of('heart').find(i => i.user_id !== user.id);
+  $('hearts').textContent = heart ? 'Your love thought of you ' + ago(heart.created_at) + ' \ud83d\udc97' : '';
+
+  $('letters').replaceChildren(...of('letter').map(i => {
+    const card = el('div', '', 'card');
+    card.append(el('b', 'Open when ' + i.data.when), el('div', 'From ' + who(i.user_id).toLowerCase(), 'meta'));
+    const open = el('button', 'Open', 'soft'), text = el('p', i.data.text, 'note');
+    text.hidden = true;
+    open.onclick = () => {
+      if (text.hidden && i.user_id !== user.id && !confirm('Is it time to open this one?')) return;
+      text.hidden = !text.hidden; open.textContent = text.hidden ? 'Open' : 'Close';
+    };
+    card.append(open, text);
+    if (i.user_id === user.id) card.append(removeButton(i.id));
+    return card;
+  }));
+
+  $('dates').replaceChildren(...of('date').sort((a, b) => a.data.day.localeCompare(b.data.day)).map(i => {
+    const days = Math.round((Date.parse(i.data.day) - Date.parse(today())) / 86400000);
+    const card = el('div', '', 'card');
+    card.append(el('b', i.data.name),
+      el('p', days > 0 ? days + (days === 1 ? ' day to go' : ' days to go') : days === 0 ? 'It is today! \ud83c\udf89' : -days + ' days ago'),
+      el('div', i.data.day, 'meta'), removeButton(i.id));
+    return card;
+  }));
+
+  $('bucket').replaceChildren(...of('bucket').map(i => {
+    const card = el('div', '', 'card');
+    card.append(el('p', i.data.text, i.data.done ? 'done' : ''));
+    const tick = el('button', i.data.done ? 'Not done yet' : 'We did it \u2713', 'soft');
+    tick.onclick = async () => {
+      const r = await db.from('items').update({ data: { ...i.data, done: !i.data.done } }).eq('id', i.id);
+      if (r.error) return say(r.error.message);
+      load();
+    };
+    card.append(tick, removeButton(i.id));
+    return card;
+  }));
+}
+
+async function loadDaily() {
+  const day = today();
+  const n = Math.floor(Date.parse(day) / 86400000), first = Math.floor(Date.parse('2026-12-23') / 86400000);
+  $('question').textContent = QUESTIONS[(n - first + first % 30) % QUESTIONS.length];
+  const { data, error } = await db.from('answers').select('*').eq('day', day);
+  if (error) return say('Daily: ' + error.message);
+  if (!unlocked) return;
+  const mine = data.some(a => a.user_id === user.id);
+  $('answerForm').hidden = mine;
+  const rows = data.map(a => { const d = el('div', '', 'card'); d.append(el('b', who(a.user_id)), el('p', a.answer, 'note')); return d; });
+  if (!mine) rows.push(el('p', 'Answer first to see what your love said.', 'meta'));
+  else if (data.length < 2) rows.push(el('p', 'Waiting for your love to answer...', 'meta'));
+  $('answers').replaceChildren(...rows);
+}
+$('answerForm').onsubmit = async e => {
+  e.preventDefault();
+  const r = await db.from('answers').insert({ day: today(), answer: $('answer').value.trim() });
+  if (r.error) return say('Not sent: ' + r.error.message);
+  $('answer').value = ''; say(); tellPartner(); loadDaily();
+};
+
+function drawOnThisDay() {
+  const now = new Date();
+  const old = memories.filter(m => {
+    const d = new Date(m.created_at);
+    return d.getDate() === now.getDate() && (d.getMonth() !== now.getMonth() || d.getFullYear() !== now.getFullYear());
+  });
+  $('onthis').replaceChildren(...old.slice(0, 3).map(m => {
+    const c = el('div', '', 'card');
+    c.append(el('b', '\u2728 On this day'), el('p', m.place + ', ' + new Date(m.created_at).toLocaleDateString()), el('p', m.note, 'note'));
+    return c;
+  }));
+}
+
+function drawMap() {
+  if (!window.L) return say('The map could not load. Check your internet.');
+  if (!map) {
+    map = L.map('map');
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+    pins = L.featureGroup().addTo(map);
+  }
+  map.invalidateSize(); pins.clearLayers();
+  memories.filter(m => m.lat != null).forEach(m => {
+    const box = el('div');
+    box.append(el('b', m.place), el('div', m.note, 'note'));
+    L.circleMarker([m.lat, m.lng], { radius: 10, color: '#4a0e1c', fillColor: '#e8507a', fillOpacity: 0.9 }).bindPopup(box).addTo(pins);
+  });
+  if (pins.getLayers().length) map.fitBounds(pins.getBounds(), { maxZoom: 14, padding: [30, 30] });
+  else map.setView([-1.1, 37.01], 9);
+}
+
+const loadFeed = load;
+load = async function () {
+  if (!unlocked) return;
+  if (tab === 'mem') await loadFeed();
+  const [i, h, m] = await Promise.all([
+    db.from('items').select('*').neq('kind', 'heart').order('created_at', { ascending: false }).limit(300),
+    db.from('items').select('*').eq('kind', 'heart').order('created_at', { ascending: false }).limit(20),
+    db.from('memories').select('*').order('created_at', { ascending: false }).limit(1000)
+  ]);
+  if (!unlocked) return;
+  $('setupStatus').textContent = i.error || h.error ? 'Setup needed: run more.sql in Supabase.' : '';
+  items = [...(i.data || []), ...(h.data || [])]; memories = m.data || [];
+  drawItems(); drawOnThisDay();
+  if (tab === 'day') loadDaily();
+  if (tab === 'chat') loadChat();
+  if (tab === 'games') loadGames();
+  listen(); saveSubscription();
+  if (tab === 'maps') drawMap();
+};
+$('refresh').onclick = async () => {
+  const b = $('refresh');
+  b.disabled = true; b.textContent = 'Refreshing...'; say();
+  try { await load(); b.textContent = $('msg').textContent.startsWith('Could not') ? 'Refresh' : 'Refreshed \u2713'; }
+  catch { say('Could not refresh. Check your internet.'); b.textContent = 'Refresh'; }
+  setTimeout(() => { b.textContent = 'Refresh'; b.disabled = false; }, 2000);
+};
+function closeMenu() { $('menu').hidden = $('settings').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+$('menuBtn').onclick = () => {
+  if (!$('menu').hidden) return closeMenu();
+  $('menu').hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true');
+};
+$('settingsBtn').onclick = () => $('settings').hidden = !$('settings').hidden;
+$('changePin').onclick = () => { closeMenu(); localStorage.removeItem(pinKey()); askPin(); };
+$('home').insertBefore($('refresh'), $('t-mem'));
+
+// ---------- Chat and notifications ----------
+const VAPID_PUBLIC = 'BMj4ElFgGtxV1G5qyDoQZjKVnHxgxNj1bTvLvHTeP06d1QJVX3JajZZoaGsZ4cuWHmHfX5TU5RozmIfdyeLW_BM';
+let channel = null;
+const tellPartner = () => db.functions.invoke('notify').catch(() => {});
+
+async function loadChat() {
+  const { data, error } = await db.from('messages').select('*').order('created_at', { ascending: false }).limit(100);
+  if (error) return say('Run chat.sql in Supabase to switch on chat.');
+  if (!unlocked) return;
+  $('chat').replaceChildren(...data.reverse().map(m => {
+    const b = el('div', m.body, 'bubble' + (m.user_id === user.id ? ' mine' : ''));
+    b.title = new Date(m.created_at).toLocaleString();
+    return b;
+  }));
+  $('chat').scrollTop = $('chat').scrollHeight;
+}
+$('chatForm').onsubmit = async e => {
+  e.preventDefault();
+  const body = $('text').value.trim();
+  if (!body) return;
+  $('text').value = '';
+  const r = await db.from('messages').insert({ body });
+  if (r.error) { $('text').value = body; return say('Not sent: ' + r.error.message); }
+  tellPartner(); loadChat();
+};
+function listen() {
+  if (channel) return;
+  channel = db.channel('chat').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' },
+    () => { if (unlocked && tab === 'chat') loadChat(); }).subscribe();
+}
+
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function subscription() {
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function saveSubscription() {
+  if (!canPush || Notification.permission !== 'granted') return;
+  try {
+    let sub = await subscription();
+    if (!sub) {
+      const reg = await navigator.serviceWorker.ready;
+      const raw = atob(VAPID_PUBLIC.replace(/-/g, '+').replace(/_/g, '/'));
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(raw, c => c.charCodeAt(0)) });
+    }
+    await db.from('push_subs').delete().eq('endpoint', sub.endpoint);
+    const r = await db.from('push_subs').insert({ endpoint: sub.endpoint, sub: sub.toJSON() });
+    if (r.error) throw r.error;
+    $('bell').hidden = true;
+  } catch (err) { say('Notifications not on: ' + err.message); }
+}
+async function forgetSubscription() {
+  if (!canPush) return;
+  try {
+    const sub = await subscription();
+    if (sub) { await db.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+    $('bell').hidden = false;
+  } catch {}
+}
+$('bell').onclick = async () => {
+  if (!canPush) return say('This phone or browser does not support notifications here.');
+  if (await Notification.requestPermission() !== 'granted') return say('Allow notifications in your phone settings.');
+  await saveSubscription();
+  if ($('bell').hidden) say('Notifications are on \u2764');
+};
+
+// ---------- Games ----------
+// Each row: question|choice|choice|choice|choice
+const KNOW = `My favourite food|Ugali and meat|Chapati|Pilau|Chips
+My ideal day off|Sleeping|Going out|Games|Family time
+When I am upset I want|A hug|Space|To talk|Food
+My favourite drink|Tea|Soda|Juice|Water
+I am more of a|Early bird|Night owl|Afternoon napper|Always tired
+My dream trip|The coast|The mountains|A big city|A safari
+I spend money first on|Food|Clothes|Phone and data|Experiences
+My love language|Words|Time|Gifts|Touch
+In an argument I|Go quiet|Talk it out|Make jokes|Need time
+My favourite weather|Sunny|Rainy|Cold|Windy
+I would rather get|Flowers|Snacks|A letter|A surprise outing
+My favourite music|Gengetone|Gospel|Afrobeats|RnB
+My biggest weakness|Sleep|Snacks|My phone|Shopping
+My favourite film type|Comedy|Action|Romance|Horror
+On a date I prefer|Dinner|A walk|A movie|Staying in
+I feel happiest when|I achieve something|I am with you|I am with family|I am resting
+My favourite season of life so far|Childhood|School days|Now|Still coming
+When I am bored I|Scroll|Sleep|Call someone|Play games
+My pet of choice|Dog|Cat|Bird|No pet
+My superpower would be|Flying|Invisibility|Time travel|Reading minds
+I cook|Very well|Just enough|Only eggs|Please no
+My favourite colour family|Dark|Bright|Soft|Black and white
+Before sleeping I|Chat with you|Scroll videos|Pray|Sleep at once
+I get jealous|Never|A little|Sometimes|Very
+My favourite time with you|Morning|Afternoon|Evening|Late night
+If I won money I would|Save it|Travel|Invest|Spend it
+The way to my heart|Food|Loyalty|Laughter|Attention
+I would live|In town|In the village|By the sea|Abroad
+My phone battery is usually|Full|Half|Dying|Dead
+The one who texts first|Me|You|Both equally|Whoever is bored`.split('\n').map(r => r.split('|'));
+const SIDES = ['Left', 'Middle', 'Right'];
+
+async function sendMove(game, round, choice) {
+  const r = await db.from('moves').insert({ game, round, choice });
+  if (r.error) return say('Not sent: ' + r.error.message);
+  say(); tellPartner(); loadGames();
+}
+function picker(label, options) {
+  const s = el('select'); s.required = true;
+  s.append(new Option(label, ''), ...options.map(o => new Option(o, o)));
+  return s;
+}
+function rounds(rows) {
+  const mine = [], theirs = [];
+  rows.forEach(r => (r.user_id === user.id ? mine : theirs)[r.round] = r.choice);
+  const waiting = mine.length > 0 && !theirs[mine.length - 1];
+  const done = mine.map((m, i) => [m, theirs[i]]).filter(p => p[1]);
+  return { next: mine.length, waiting, done };
+}
+function playForm(fields, label, send) {
+  const f = el('form'), b = el('button', label);
+  f.append(...fields, b);
+  f.onsubmit = async e => { e.preventDefault(); b.disabled = true; await send(); b.disabled = false; };
+  return f;
+}
+
+function drawKnow(rows) {
+  const g = rounds(rows), parts = [el('b', '\ud83e\udd14 How well do you know me?')];
+  let me = 0, them = 0;
+  g.done.forEach(([a, b]) => { if (a.guess === b.own) me++; if (b.guess === a.own) them++; });
+  parts.push(el('p', 'You ' + me + ' : ' + them + ' Your love'));
+  if (g.done.length) {
+    const [a, b] = g.done[g.done.length - 1], q = KNOW[g.done.length - 1];
+    parts.push(el('p', 'Last round: ' + q[0] + '\nYour love chose ' + b.own + '. You guessed ' + a.guess + (a.guess === b.own ? ' \u2705' : ' \u274c') +
+      '\nYou chose ' + a.own + '. They guessed ' + b.guess + (b.guess === a.own ? ' \u2705' : ' \u274c'), 'note'));
+  }
+  if (g.waiting) parts.push(el('p', 'Waiting for your love to play...', 'meta'));
+  else if (g.next >= KNOW.length) parts.push(el('p', 'You have played every question! \ud83c\udf89', 'meta'));
+  else {
+    const q = KNOW[g.next], own = picker('My answer', q.slice(1)), guess = picker('My guess for my love', q.slice(1));
+    parts.push(el('p', 'Question ' + (g.next + 1) + ': ' + q[0]), playForm([own, guess], 'Lock it in', () => sendMove('know', g.next, { own: own.value, guess: guess.value })));
+  }
+  $('know').replaceChildren(...parts);
+}
+
+function drawKick(rows) {
+  const g = rounds(rows), parts = [el('b', '\u26bd Penalty shootout')];
+  let me = 0, them = 0;
+  g.done.forEach(([a, b]) => { if (a.shot !== b.dive) me++; if (b.shot !== a.dive) them++; });
+  parts.push(el('p', 'Goals: You ' + me + ' : ' + them + ' Your love'));
+  if (g.done.length) {
+    const [a, b] = g.done[g.done.length - 1];
+    parts.push(el('p', 'Your shot: ' + a.shot + (a.shot !== b.dive ? ' \u2014 GOAL!' : ' \u2014 saved') +
+      '\nTheir shot: ' + b.shot + (b.shot !== a.dive ? ' \u2014 goal' : ' \u2014 you saved it!'), 'note'));
+  }
+  if (g.waiting) parts.push(el('p', 'Waiting for your love to play...', 'meta'));
+  else {
+    const shot = picker('Shoot to...', SIDES), dive = picker('Dive to...', SIDES);
+    parts.push(playForm([shot, dive], 'Play', () => sendMove('kick', g.next, { shot: shot.value, dive: dive.value })));
+  }
+  $('kick').replaceChildren(...parts);
+}
+
+async function loadGames() {
+  const get = game => db.from('moves').select('*').eq('game', game).order('round').limit(1000);
+  const [k, p] = await Promise.all([get('know'), get('kick')]);
+  if (k.error || p.error) return say('Run games.sql in Supabase to switch on the games.');
+  if (!unlocked) return;
+  drawKnow(k.data); drawKick(p.data);
+}
+
+start();
+</script>
+</body>
+</html>
